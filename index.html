@@ -234,5 +234,60 @@
   update();
 })();
 </script>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<section id="earn" style="max-width:480px;margin:24px auto;padding:20px;background:#141414;border:1px solid #f0b90b;border-radius:16px;color:#fff;font-family:sans-serif">
+  <h2 style="color:#f0b90b;margin:0 0 8px">🎁 Referral — Earn Rp1.000</h2>
+  <p style="opacity:.85">Invite a friend. When they do their first BNBLION mint, Rp1.000 lands in your bot balance automatically.</p>
+  <p>Balance: <b id="bal">…</b> · Referrals: <b id="refc">…</b></p>
+  <input id="reflink" readonly style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#000;color:#fff">
+  <button onclick="copyRef()" style="width:100%;margin-top:8px;padding:12px;border:0;border-radius:10px;background:#f0b90b;font-weight:bold">Copy referral link</button>
+  <h3 style="color:#f0b90b">Claim your first mint</h3>
+  <input id="txhash" placeholder="Paste your first mint tx hash (0x…)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#000;color:#fff">
+  <button onclick="claimRef()" style="width:100%;margin-top:8px;padding:12px;border:0;border-radius:10px;background:#f0b90b;font-weight:bold">Verify mint</button>
+  <h3 style="color:#f0b90b">Withdraw (min Rp10.000)</h3>
+  <select id="wdmethod" style="width:100%;padding:10px;border-radius:8px;background:#000;color:#fff;border:1px solid #444">
+    <option>DANA</option><option>OVO</option><option>GoPay</option>
+  </select>
+  <input id="wdnumber" placeholder="E-wallet number" inputmode="numeric" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #444;background:#000;color:#fff">
+  <input id="wdamount" placeholder="Amount (Rp)" inputmode="numeric" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #444;background:#000;color:#fff">
+  <button onclick="doWd()" style="width:100%;margin-top:8px;padding:12px;border:0;border-radius:10px;background:#f0b90b;font-weight:bold">Request withdraw</button>
+  <p id="earnmsg" style="opacity:.85"></p>
+</section>
+<script>
+const API_BASE = "https://bnblion-bot.ebpayri-1d1.workers.dev";
+const initData = window.Telegram?.WebApp?.initData || "";
+async function api(path, body) {
+  const r = await fetch(API_BASE + path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({initData, ...body})});
+  return r.json();
+}
+async function loadState() {
+  try {
+    const s = await api("/api/state", {});
+    if (s.error) throw new Error(s.error);
+    document.getElementById("bal").textContent = "Rp" + s.balance.toLocaleString("id-ID");
+    document.getElementById("refc").textContent = s.refCount;
+    document.getElementById("reflink").value = s.refLink;
+  } catch(e) {
+    document.getElementById("bal").textContent = "Rp0";
+    document.getElementById("refc").textContent = "0";
+    document.getElementById("earnmsg").textContent = "Open this page inside the Telegram bot to see your balance.";
+  }
+}
+function copyRef(){ const i=document.getElementById("reflink"); i.select(); navigator.clipboard?.writeText(i.value); }
+async function claimRef(){
+  const m=document.getElementById("earnmsg");
+  const r=await api("/api/claim-referral",{txHash:document.getElementById("txhash").value.trim()});
+  m.textContent = r.ok ? "✅ Verified! Your referrer earned Rp1.000." : "❌ " + (r.error||"failed");
+  loadState();
+}
+async function doWd(){
+  const m=document.getElementById("earnmsg");
+  const r=await api("/api/wd",{method:document.getElementById("wdmethod").value,number:document.getElementById("wdnumber").value,amount:Number(document.getElementById("wdamount").value)});
+  m.textContent = r.ok ? "✅ Withdraw requested. Admin will pay it manually." : "❌ " + (r.error||"failed");
+  loadState();
+}
+loadState();
+</script>
 </body>
 </html>
